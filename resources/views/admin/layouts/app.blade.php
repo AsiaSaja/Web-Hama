@@ -17,6 +17,9 @@
     <script src="https://unpkg.com/@popperjs/core@2"></script>
     <!-- Main Styling -->
     <link href="{{ asset('assets/css/argon-dashboard-tailwind.css') }}" rel="stylesheet" />
+
+    @stack('head')
+
   </head>
 
     <body class="m-0 font-sans text-base antialiased font-normal dark:bg-slate-900 leading-default bg-gray-200 text-slate-500">
@@ -30,6 +33,7 @@
 
     </body>
 
+  @stack('scripts')
   <!-- plugin for charts  -->
   <script src="{{ asset('assets/js/plugins/chartjs.min.js') }}" async></script>
   <!-- plugin for scrollbar  -->
