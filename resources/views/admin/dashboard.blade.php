@@ -1,9 +1,116 @@
 @extends('admin.layouts.app')
 
 @push('head')
+  <!-- Untuk MQTT -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <!-- Untuk Map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
   <style>
-        #map { height: 100vh; }
+      #map { height: 100vh; }
+        
+      .search-container {
+        position: absolute;
+        top: 70px;
+        right: -9%;
+        transform: translateX(-50%);
+        z-index: 1000;
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        padding: 10px 14px;
+        width: 360px;
+        display: flex;
+        align-items: center;
+        transition: all 0.3s ease;
+      }
+
+      .search-container:hover,
+      .search-container:focus-within {
+        box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+        transform: translateX(-50%) scale(1.02);
+      }
+
+      .search-container i {
+        color: rgba(125, 179, 96, 1);
+        font-size: 18px;
+        margin-right: 10px;
+      }
+
+      .search-container input {
+        border: none;
+        outline: none;
+        flex: 1;
+        font-size: 14px;
+        color: #344767;
+        background: transparent;
+      }
+
+      .search-container input::placeholder {
+        color: #adb5bd;
+      }
+
+      /* === Dropdown hasil pencarian === */
+      .search-results {
+        position: absolute;
+        top: 115px;
+        right: -9%;
+        transform: translateX(-50%);
+        width: 360px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        max-height: 200px;
+        overflow-y: auto;
+        display: none;
+        z-index: 1001;
+      }
+
+      .search-results div {
+        padding: 10px 15px;
+        cursor: pointer;
+        font-size: 14px;
+        color: #344767;
+        transition: background 0.2s;
+      }
+
+      .search-results div:hover {
+        background: #f6f9fc;
+        color: #5e72e4;
+      }
+
+      /* Scrollbar halus */
+      .search-results::-webkit-scrollbar {
+        width: 6px;
+      }
+      .search-results::-webkit-scrollbar-thumb {
+        background: #cbd5e0;
+        border-radius: 8px;
+      }
+
+    @media (max-width: 600px) {
+      .search-container {
+        top: 65px;
+        width: 70%;
+        height: 6%;
+        right: -28%;
+      }
+
+      #searchInput {
+        font-size: 12px;
+        padding: 10px 14px;
+      }
+
+      .search-results {
+        width: 70%;
+        top: 100px;
+        right: -28%;
+      }
+      .search-results div {
+        font-size: 12px;
+      }
+    }
+
     </style>
 @endpush
 
@@ -37,12 +144,12 @@
               <!-- <li class="flex items-center">
                 <a class="inline-block px-8 py-2 mb-0 mr-4 text-xs font-bold text-center text-blue-500 uppercase align-middle transition-all ease-in bg-transparent border border-blue-500 border-solid rounded-lg shadow-none cursor-pointer leading-pro hover:-translate-y-px active:shadow-xs hover:border-blue-500 active:bg-blue-500 active:hover:text-blue-500 hover:text-blue-500 tracking-tight-rem hover:bg-transparent hover:opacity-75 hover:shadow-none active:text-white active:hover:bg-transparent" target="_blank" href="https://www.creative-tim.com/builder/soft-ui?ref=navbar-dashboard&amp;_ga=2.76518741.1192788655.1647724933-1242940210.1644448053">Online Builder</a>
               </li> -->
-              <li class="flex items-center">
+              {{-- <li class="flex items-center">
                 <a href="./pages/sign-in.html" class="block px-0 py-2 text-sm font-semibold text-white transition-all ease-nav-brand">
                   <i class="fa fa-user sm:mr-1"></i>
                   <span class="hidden sm:inline">Sign In</span>
                 </a>
-              </li>
+              </li> --}}
               <li class="flex items-center pl-4 xl:hidden">
                 <a href="javascript:;" class="block p-0 text-sm text-white transition-all ease-nav-brand" sidenav-trigger>
                   <div class="w-4.5 overflow-hidden">
@@ -145,23 +252,20 @@
         <!-- row 1 -->
         <div class="flex flex-wrap -mx-3">
           <!-- card1 -->
-          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:mb-0 xl:w-1/4">
+          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:mb-0 xl:w-1/5">
             <div class="relative flex flex-col min-w-0 break-words bg-white shadow-xl dark:bg-slate-850 dark:shadow-dark-xl rounded-2xl bg-clip-border">
               <div class="flex-auto p-4">
                 <div class="flex flex-row -mx-3">
                   <div class="flex-none w-2/3 max-w-full px-3">
                     <div>
                       <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Suhu</p>
-                      <h5 class="mb-2 font-bold dark:text-white">$53,000</h5>
-                      <p class="mb-0 dark:text-white dark:opacity-60">
-                        <span class="text-sm font-bold leading-normal text-emerald-500">+55%</span>
-                        since yesterday
-                      </p>
+                      <h5 class="mb-2 font-bold dark:text-white"><div id="messageSuhu">0 °C</div></h5>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Lahan: <span class="font-semibold sensor-lahan">-</span></p>
                     </div>
                   </div>
                   <div class="px-3 text-right basis-1/3">
                     <div class="inline-block w-12 h-12 text-center rounded-circle bg-gradient-to-tl from-blue-500 to-violet-500">
-                      <i class="ni leading-none ni-money-coins text-lg relative top-3.5 text-white"></i>
+                      <i class="fa-solid fa-temperature-high leading-none text-lg relative top-3 text-white"></i>
                     </div>
                   </div>
                 </div>
@@ -170,23 +274,20 @@
           </div>
 
           <!-- card2 -->
-          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:mb-0 xl:w-1/4">
+          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:mb-0 xl:w-1/5">
             <div class="relative flex flex-col min-w-0 break-words bg-white shadow-xl dark:bg-slate-850 dark:shadow-dark-xl rounded-2xl bg-clip-border">
               <div class="flex-auto p-4">
                 <div class="flex flex-row -mx-3">
                   <div class="flex-none w-2/3 max-w-full px-3">
                     <div>
-                      <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Kelembapan</p>
-                      <h5 class="mb-2 font-bold dark:text-white">2,300</h5>
-                      <p class="mb-0 dark:text-white dark:opacity-60">
-                        <span class="text-sm font-bold leading-normal text-emerald-500">+3%</span>
-                        since last week
-                      </p>
+                      <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Kelembaban</p>
+                      <h5 class="mb-2 font-bold dark:text-white"><div id="messageHumidity">0%</div></h5>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Lahan: <span class="font-semibold sensor-lahan">-</span></p>
                     </div>
                   </div>
                   <div class="px-3 text-right basis-1/3">
                     <div class="inline-block w-12 h-12 text-center rounded-circle bg-gradient-to-tl from-red-600 to-orange-600">
-                      <i class="ni leading-none ni-world text-lg relative top-3.5 text-white"></i>
+                      <i class="fa-solid fa-droplet leading-none text-lg relative top-3 text-white"></i>
                     </div>
                   </div>
                 </div>
@@ -195,23 +296,20 @@
           </div>
 
           <!-- card3 -->
-          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:mb-0 xl:w-1/4">
+          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:mb-0 xl:w-1/5">
             <div class="relative flex flex-col min-w-0 break-words bg-white shadow-xl dark:bg-slate-850 dark:shadow-dark-xl rounded-2xl bg-clip-border">
               <div class="flex-auto p-4">
                 <div class="flex flex-row -mx-3">
                   <div class="flex-none w-2/3 max-w-full px-3">
                     <div>
                       <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Curah Hujan</p>
-                      <h5 class="mb-2 font-bold dark:text-white">+3,462</h5>
-                      <p class="mb-0 dark:text-white dark:opacity-60">
-                        <span class="text-sm font-bold leading-normal text-red-600">-2%</span>
-                        since last quarter
-                      </p>
+                      <h5 class="mb-2 font-bold dark:text-white"><div id="messageRain">0 mm</div></h5>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Lahan: <span class="font-semibold sensor-lahan">-</span></p>
                     </div>
                   </div>
                   <div class="px-3 text-right basis-1/3">
                     <div class="inline-block w-12 h-12 text-center rounded-circle bg-gradient-to-tl from-emerald-500 to-teal-400">
-                      <i class="ni leading-none ni-paper-diploma text-lg relative top-3.5 text-white"></i>
+                      <i class="fa-solid fa-cloud-rain leading-none text-lg relative top-3 text-white"></i>
                     </div>
                   </div>
                 </div>
@@ -220,23 +318,43 @@
           </div>
 
           <!-- card4 -->
-          <div class="w-full max-w-full px-3 sm:w-1/2 sm:flex-none xl:w-1/4">
+          <div class="w-full max-w-full px-3 mb-6 sm:w-1/2 sm:flex-none xl:w-1/5">
             <div class="relative flex flex-col min-w-0 break-words bg-white shadow-xl dark:bg-slate-850 dark:shadow-dark-xl rounded-2xl bg-clip-border">
               <div class="flex-auto p-4">
                 <div class="flex flex-row -mx-3">
                   <div class="flex-none w-2/3 max-w-full px-3">
                     <div>
-                      <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Sales</p>
-                      <h5 class="mb-2 font-bold dark:text-white">$103,430</h5>
-                      <p class="mb-0 dark:text-white dark:opacity-60">
-                        <span class="text-sm font-bold leading-normal text-emerald-500">+5%</span>
-                        than last month
-                      </p>
+                      <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Cahaya</p>
+                      <h5 class="mb-2 font-bold dark:text-white"><div id="messageLight">0 lux</div></h5>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Lahan: <span class="font-semibold sensor-lahan">-</span></p>
                     </div>
                   </div>
                   <div class="px-3 text-right basis-1/3">
                     <div class="inline-block w-12 h-12 text-center rounded-circle bg-gradient-to-tl from-orange-500 to-yellow-500">
-                      <i class="ni leading-none ni-cart text-lg relative top-3.5 text-white"></i>
+                      <i class="fa-solid fa-sun leading-none text-lg relative top-3 text-white"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- card5 -->
+          <div class="w-full max-w-full px-3 sm:w-1/2 sm:flex-none xl:w-1/5">
+            <div class="relative flex flex-col min-w-0 break-words bg-white shadow-xl dark:bg-slate-850 dark:shadow-dark-xl rounded-2xl bg-clip-border">
+              <div class="flex-auto p-4">
+                <div class="flex flex-row -mx-3">
+                  <div class="flex-none w-2/3 max-w-full px-3">
+                    <div>
+                      <p class="mb-0 font-sans text-sm font-semibold leading-normal uppercase dark:text-white dark:opacity-60">Baterai</p>
+                      <h5 class="mb-2 font-bold dark:text-white"><div id="messageBattery">0%</div></h5>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Lahan: <span class="font-semibold sensor-lahan">-</span></p>
+                    </div>
+                  </div>
+                  <div class="px-3 text-right basis-1/3">
+                    <div class="inline-block w-12 h-12 text-center rounded-circle bg-gradient-to-tl from-orange-500 to-yellow-500">
+                      <i class="fa-solid fa-bolt leading-none text-lg relative top-3 text-white"></i>
+
                     </div>
                   </div>
                 </div>
@@ -244,72 +362,6 @@
             </div>
           </div>
         </div>
-
-        <!-- cards row 2 -->
-        <div class="flex flex-wrap mt-6 -mx-3">
-          <div class="w-full max-w-full px-3 mt-0 lg:w-7/12 lg:flex-none">
-            <div class="border-black/12.5 dark:bg-slate-850 dark:shadow-dark-xl shadow-xl relative z-20 flex min-w-0 flex-col break-words rounded-2xl border-0 border-solid bg-white bg-clip-border">
-              <div class="border-black/12.5 mb-0 rounded-t-2xl border-b-0 border-solid p-6 pt-4 pb-0">
-                <h6 class="capitalize dark:text-white">Sales overview</h6>
-                <p class="mb-0 text-sm leading-normal dark:text-white dark:opacity-60">
-                  <i class="fa fa-arrow-up text-emerald-500"></i>
-                  <span class="font-semibold">4% more</span> in 2021
-                </p>
-              </div>
-              <div class="flex-auto p-4">
-                <div>
-                  <canvas id="chart-line" height="300"></canvas>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="w-full max-w-full px-3 lg:w-5/12 lg:flex-none">
-            <div slider class="relative w-full h-full overflow-hidden rounded-2xl">
-              <!-- slide 1 -->
-              <div slide class="absolute w-full h-full transition-all duration-500">
-                <img class="object-cover h-full" src="{{ asset('assets/img/carousel-1.jpg') }}" alt="carousel image" />
-                <div class="block text-start ml-12 left-0 bottom-0 absolute right-[15%] pt-5 pb-5 text-white">
-                  <div class="inline-block w-8 h-8 mb-4 text-center text-black bg-white bg-center rounded-lg fill-current stroke-none">
-                    <i class="top-0.75 text-xxs relative text-slate-700 ni ni-camera-compact"></i>
-                  </div>
-                  <h5 class="mb-1 text-white">Get started with Argon</h5>
-                  <p class="dark:opacity-80">There’s nothing I really wanted to do in life that I wasn’t able to get good at.</p>
-                </div>
-              </div>
-
-              <!-- slide 2 -->
-              <div slide class="absolute w-full h-full transition-all duration-500">
-                <img class="object-cover h-full" src="{{ asset('assets/img/carousel-2.jpg') }}" alt="carousel image" />
-                <div class="block text-start ml-12 left-0 bottom-0 absolute right-[15%] pt-5 pb-5 text-white">
-                  <div class="inline-block w-8 h-8 mb-4 text-center text-black bg-white bg-center rounded-lg fill-current stroke-none">
-                    <i class="top-0.75 text-xxs relative text-slate-700 ni ni-bulb-61"></i>
-                  </div>
-                  <h5 class="mb-1 text-white">Faster way to create web pages</h5>
-                  <p class="dark:opacity-80">That’s my skill. I’m not really specifically talented at anything except for the ability to learn.</p>
-                </div>
-              </div>
-
-              <!-- slide 3 -->
-              <div slide class="absolute w-full h-full transition-all duration-500">
-                <img class="object-cover h-full" src="{{ asset('assets/img/carousel-3.jpg') }}" alt="carousel image" />
-                <div class="block text-start ml-12 left-0 bottom-0 absolute right-[15%] pt-5 pb-5 text-white">
-                  <div class="inline-block w-8 h-8 mb-4 text-center text-black bg-white bg-center rounded-lg fill-current stroke-none">
-                    <i class="top-0.75 text-xxs relative text-slate-700 ni ni-trophy"></i>
-                  </div>
-                  <h5 class="mb-1 text-white">Share with us your design tips!</h5>
-                  <p class="dark:opacity-80">Don’t be afraid to be wrong because you can’t learn anything from a compliment.</p>
-                </div>
-              </div>
-
-              <!-- Control buttons -->
-              <button btn-next class="absolute z-10 w-10 h-10 p-2 text-lg text-white border-none opacity-50 cursor-pointer hover:opacity-100 far fa-chevron-right active:scale-110 top-6 right-4"></button>
-              <button btn-prev class="absolute z-10 w-10 h-10 p-2 text-lg text-white border-none opacity-50 cursor-pointer hover:opacity-100 far fa-chevron-left active:scale-110 top-6 right-16"></button>
-            </div>
-          </div>
-        </div>
-
-        <!-- cards row 3 -->
 
         <div class="flex flex-wrap mt-6 -mx-3">
           <div class="w-full max-w-full px-3 mt-0 mb-6 lg:flex-none">
@@ -320,7 +372,15 @@
                 </div>
               </div>
               <div class="overflow-x-auto" style="height: 500px;">
-                <div id="map" class='mx-4 p-4'></div>
+                <div id="map" class='mx-4 p-4 mb-4 rounded-xl' style="height: 480px";></div>
+
+                <div class="search-container">
+                  <i class="fa fa-search"></i>
+                  <input type="text" id="searchInput" placeholder="Cari lahan...">
+                </div>
+
+                <div id="searchResults" class="search-results"></div>
+
               </div>
             </div>
           </div>
@@ -365,32 +425,258 @@
 @endsection
 
 @push('scripts')
+  <script>
+
+  const temp = document.getElementById("messageSuhu");
+  const humidity = document.getElementById("messageHumidity");
+  const rainfall = document.getElementById("messageRain");
+  const light = document.getElementById("messageLight");
+  const battery = document.getElementById("messageBattery");
+  let gps = [-6.499659252431385, 108.21918142227031];
+
+  function waitForEcho(callback, maxWait = 5000) {
+    const start = Date.now();
+    const timer = setInterval(() => {
+        if (window.Echo) {
+            clearInterval(timer);
+            callback(window.Echo);
+        } else if (Date.now() - start > maxWait) {
+            clearInterval(timer);
+            console.error('Timeout: Echo belum siap setelah 5 detik.');
+        }
+    }, 100);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+      waitForEcho((Echo) => {
+          console.log('✅ Echo siap:', Echo);
+
+        window.Echo.channel('mqtt-channel').listen('MqttMessageReceived', (e) => {
+          console.log(e.message)
+          if (e.topic === 'temperature') temp.innerText = e.message;
+          if (e.topic === 'humidity') humidity.innerText = e.message;
+          if (e.topic === 'alat/data/light') light.innerText = e.message;
+          if (e.topic === 'rainfall') rainfall.innerText = e.message;
+          if (e.topic === 'alat/data/battery') battery.innerText = e.message;
+          if (e.topic === 'alat/data/gps') gps = [e.message];
+          console.log('event jalan')
+        });
+        console.log('selesai Echo')
+      });
+  });
+
+  </script>
+  
   <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-    <script>
-      // Inisialisasi map
-        var map = L.map('map').setView([-6.408864, 108.281672], 16);
+  <script>
+    // Inisialisasi map
+    var map = L.map('map').setView([-6.408864, 108.281672], 16);
 
-        // Polygon Merah
-        var polygon = L.polygon([
-          @foreach ($mapResources['coordinates'] as $coordinate)
-            {{ '['.$coordinate[0].','.$coordinate[1].'],' }}
-          @endforeach
-            // [-6.409387, 108.279166],
-            // [-6.408449, 108.282642],
-            // [-6.406401, 108.280797]
-        ], {color: 'red'}).addTo(map);
+    // === Data Lahan Dummy (bisa diganti dari API) ===
+    const jsonData = {!! $mapResources !!}
+    
+    const lahanLayerGroup = L.layerGroup().addTo(map);
+    const lahanLayers = {};
 
-        polygon.bindPopup("Area Polygon");
+    // === Tambahkan Polygon Lahan ===
+    jsonData.data.forEach(lahan => {
+      const coords = lahan.location.coordinates[0].map(c => [c[1], c[0]]);
+      const polygon = L.polygon(coords, {
+        color: '#dff851ff',
+        fillColor: '#dff851ff',
+        fillOpacity: 0.3
+      }).bindPopup(`<b>${lahan.name}</b><br>${lahan.address}`)
+        .addTo(lahanLayerGroup);
 
-        // Tile 
-        L.tileLayer('http://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
-            maxZoom: 20,
-            subdomains:['mt0','mt1','mt2','mt3']
-        }).addTo(map);
+      lahanLayers[lahan.name.toLowerCase()] = polygon;
+    });
 
-        // Marker
-        L.marker([-6.409387, 108.279166]).addTo(map)
-            .bindPopup('Polindra')
-            .openPopup();
+    // Tile 
+    L.tileLayer('http://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+      maxZoom: 20,
+      subdomains:['mt0','mt1','mt2','mt3']
+    }).addTo(map);
+
+    // Marker
+    // L.marker([-6.408064, 108.280872]).addTo(map)
+    //   .bindPopup('Lahan Polindra')
+    //   .openPopup();
+
+    // Legend
+    var legend = L.control({position: 'bottomright'});
+
+    legend.onAdd = function (map) {
+      var div = L.DomUtil.create('div');
+      div.style.background = 'white';
+      div.style.padding = '6px';
+      div.style.lineHeight = '18px';
+      div.style.fontSize = '12px';
+      div.style.border = '1px solid #999';
+
+      div.innerHTML += '<b>Legenda</b><br>';
+      div.innerHTML += '<div style="background:red;width:12px;height:12px;display:inline-block;margin-right:4px;"></div> Hama<br>';
+      div.innerHTML += '<div style="background:yellow;width:12px;height:12px;display:inline-block;margin-right:4px;"></div> Lahan<br>';
+
+      return div;
+    };
+
+    legend.addTo(map);
+
+    // === Fungsi Polygon Heatmap Radial ===
+    function addHotspotPolygon(map, koordinat, hotspot, jumlah_hama, nama) {
+      const svg = document.querySelector('svg');
+      if (!svg) return;
+      let defs = svg.querySelector('defs');
+      if (!defs) {
+        defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        svg.appendChild(defs);
+      }
+
+      const intensity = Math.min(jumlah_hama / 100, 1);
+      const gradId = `radgrad-${Math.random().toString(36).substring(2, 9)}`;
+
+      // Definisikan gradasi merah → transparan
+      const gradient = document.createElementNS("http://www.w3.org/2000/svg", "radialGradient");
+      gradient.setAttribute("id", gradId);
+      gradient.setAttribute("cx", "50%");
+      gradient.setAttribute("cy", "50%");
+      gradient.setAttribute("r", "50%");
+      gradient.setAttribute("fx", "50%");
+      gradient.setAttribute("fy", "50%");
+
+      const stop1 = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+      stop1.setAttribute("offset", "0%");
+      stop1.setAttribute("stop-color", "red");
+      stop1.setAttribute("stop-opacity", 0.9 * intensity);
+
+      const stop2 = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+      stop2.setAttribute("offset", "100%");
+      stop2.setAttribute("stop-color", "red");
+      stop2.setAttribute("stop-opacity", 0);
+
+      gradient.appendChild(stop1);
+      gradient.appendChild(stop2);
+      defs.appendChild(gradient);
+
+      // Buat polygon tanpa border
+      const polygon = L.polygon(koordinat, {
+        color: 'transparent',
+        weight: 0,
+        fillOpacity: 1
+      }).addTo(map);
+
+      const svgPath = polygon._path;
+      svgPath.setAttribute("fill", `url(#${gradId})`);
+
+      // Tooltip menampilkan nilai berdasarkan jarak ke pusat
+      const tooltip = L.tooltip({
+        permanent: false,
+        direction: 'top',
+        className: 'leaflet-tooltip'
+      });
+
+      polygon.on('mousemove', function(e) {
+        const dx = e.latlng.lng - hotspot[1];
+        const dy = e.latlng.lat - hotspot[0];
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        const maxRadius = 0.002; // sekitar 100 meter
+        let ratio = 1 - Math.min(distance / maxRadius, 1);
+        ratio = Math.max(0, ratio);
+
+        const dynamicHama = Math.round(jumlah_hama * ratio);
+
+        tooltip
+          .setLatLng(e.latlng)
+          .setContent(`<b>${nama}</b><br>Perkiraan hama: ${dynamicHama}`)
+          .addTo(map);
+      });
+
+      polygon.on('mouseout', () => map.removeLayer(tooltip));
+    }
+
+    function surroundingPoints(lat, lon, offset = 0.0003) {
+      // offset = jarak sekitar dalam derajat
+      const northwest = [lat + offset, lon - offset]; // Barat Laut
+      const northeast = [lat + offset, lon + offset]; // Timur Laut
+      const southeast = [lat - offset, lon + offset]; // Timur Selatan
+      const southwest = [lat - offset, lon - offset]; // Barat Selatan
+
+      return [northwest, northeast, southeast, southwest];
+    }
+    // === Dua hotspot berdekatan ===
+    const data = [
+      // {
+      //   nama: "Hama Wereng",
+      //   jumlah_hama: 90,
+      //   hotspot: [-6.408394, 108.279904],
+      //   koordinat: [[-6.409887, 108.278166], [-6.409887, 108.281642], [-6.406901, 108.281642], [-6.406901, 108.278166]]
+      // },
+      {
+        nama: "Penggerek Batang",
+        jumlah_hama: 80,
+        hotspot: gps,
+        koordinat: surroundingPoints(-6.499659252431385, 108.21918142227031)
+      }
+    ];
+
+      // [-6.409387, 108.279166],
+      // [-6.408449, 108.282642],
+      // [-6.406401, 108.280797]
+
+    map.whenReady(() => {
+      data.forEach(area => {
+        addHotspotPolygon(map, area.koordinat, area.hotspot, area.jumlah_hama, area.nama);
+      });
+    });
+
+  // === Search ===
+    const input = document.getElementById("searchInput");
+    const results = document.getElementById("searchResults");
+    const sensorLahan = document.querySelectorAll(".sensor-lahan");
+
+    input.addEventListener("input", () => {
+      const query = input.value.toLowerCase().trim();
+      results.innerHTML = "";
+
+      if (!query) {
+        results.style.display = "none";
+        return;
+      }
+
+      const matches = jsonData.data.filter(lahan =>
+        lahan.name.toLowerCase().includes(query)
+      );
+
+      if (matches.length === 0) {
+        results.innerHTML = "<div>Tidak ditemukan</div>";
+      } else {
+        matches.forEach(match => {
+          const div = document.createElement("div");
+          div.textContent = match.name;
+          div.onclick = () => {
+            const polygon = lahanLayers[match.name.toLowerCase()];
+            if (polygon) {
+              map.fitBounds(polygon.getBounds());
+              polygon.openPopup();
+            }
+            results.style.display = "none";
+            input.value = match.name;
+            sensorLahan.forEach(lahan => {
+              lahan.textContent = match.name;
+            });
+          };
+          results.appendChild(div);
+        });
+      }
+      results.style.display = "block";
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-container")) {
+        results.style.display = "none";
+      }
+    });
     </script>
+
+
 @endpush
